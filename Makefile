@@ -2,7 +2,7 @@ PYTHON ?= python3
 DEV_PYTHON = .venv/bin/python
 NATIVE_CC ?= .local/toolchains/llvm-mingw-20261104-ucrt-ubuntu-22.04-x86_64/bin/x86_64-w64-mingw32-gcc
 
-.PHONY: install setup check format native-probe native-core-audio native-policy-probe
+.PHONY: install setup check format native-probe native-core-audio native-policy-probe native-media-keys
 install:
 	$(PYTHON) tools/setup.py
 
@@ -36,3 +36,8 @@ native-core-audio:
 	"$(NATIVE_CC)" -std=c11 -O2 -Wall -Wextra -Werror -shared deckbridge/compat/windows/core_audio/identity.c deckbridge/compat/windows/core_audio/client.c deckbridge/compat/windows/core_audio/volume.c deckbridge/compat/windows/core_audio/policy.c deckbridge/compat/windows/core_audio/default_events.c deckbridge/compat/windows/core_audio/properties.c deckbridge/compat/windows/core_audio/factory.c deckbridge/compat/windows/core_audio/exports.def -o .local/native/deckbridge-core-audio.dll -lole32 -luuid -ladvapi32 -lws2_32
 	"$(NATIVE_CC)" -std=c11 -O2 -Wall -Wextra -Werror -shared tools/native/core_audio_bootstrap.c -o .local/native/core-audio-bootstrap.node
 	cp tools/native/core_audio_bootstrap.manifest .local/native/core-audio-bootstrap.manifest
+
+native-media-keys:
+	@test -x "$(NATIVE_CC)" || { echo 'Prepare the isolated compiler described in tools/native/README.md'; exit 1; }
+	mkdir -p .local/native
+	"$(NATIVE_CC)" -std=c11 -O2 -Wall -Wextra -Werror -mwindows deckbridge/compat/windows/media_keys/helper.c -o .local/native/deckbridge-media-keys.exe -luser32 -lws2_32

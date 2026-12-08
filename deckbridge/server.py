@@ -59,6 +59,11 @@ class Server:
             "listening": False,
             "error": "",
         }
+        self.media_keys_status = {
+            "enabled": config.windows_media_keys,
+            "listening": False,
+            "error": "",
+        }
         self.clients: set[asyncio.Task] = set()
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -110,6 +115,8 @@ class Server:
                 result = capabilities(self.config)
             elif request.method == "diagnostics.get":
                 result = await diagnose(self.config)
+                if self.config.windows_media_keys:
+                    result["media_keys"] = dict(self.media_keys_status)
                 if self.audio:
                     result["audio"] = {
                         "ready": self.audio.ready.is_set() and not self.audio.failure,
@@ -212,6 +219,20 @@ async def serve(config: Config, path: Path) -> None:
     background = []
     try:
         server = await asyncio.start_unix_server(handler.handle, path=str(path), limit=MAX_FRAME)
+        if config.windows_media_keys:
+            from .compat.windows.media_keys.runtime import run as run_media_keys
+
+            # Transport keys are independent of the audio gate; volume keys reuse the
+            # gated device backend only when audio is enabled.
+            background.append(
+                asyncio.create_task(
+                    run_media_keys(
+                        config,
+                        handler.media_keys_status,
+                        devices=audio.devices if audio else None,
+                    )
+                )
+            )
         if audio:
             background.append(asyncio.create_task(audio.run()))
             if config.windows_core_audio:

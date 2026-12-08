@@ -129,6 +129,38 @@ class InstallTests(unittest.TestCase):
             self.assertFalse(library.exists())
             self.assertFalse(library.with_suffix(".token").exists())
 
+    def test_opt_in_media_keys_helper_is_installed_owned_and_removed(self):
+        install(self.args)
+        path = self.config / "deckbridge/config.toml"
+        self.assertIn(b"[compat.windows.media_keys]\nenabled = false", path.read_bytes())
+        helper = self.home / "data/deckbridge/runtime/native/deckbridge-media-keys.exe"
+        self.assertFalse(helper.exists())
+        content = path.read_bytes().replace(
+            b"[compat.windows.media_keys]\nenabled = false",
+            b"[compat.windows.media_keys]\nenabled = true",
+        )
+        path.write_bytes(content)
+        artifact = self.home / "compiled.exe"
+        artifact.write_bytes(b"MZ synthetic helper")
+        with patch("tools.install.NATIVE_MEDIA_KEYS", artifact):
+            install(self.args)
+            self.assertEqual(helper.read_bytes(), artifact.read_bytes())
+            self.assertEqual(oct(helper.stat().st_mode & 0o777), "0o600")
+            manifest = json.loads((self.home / "state/deckbridge/install.json").read_text())
+            self.assertEqual(manifest["files"][str(helper)], digest(artifact.read_bytes()))
+            self.assertEqual(path.read_bytes(), content)
+            artifact.write_bytes(b"not a PE file")
+            with self.assertRaisesRegex(RuntimeError, "media keys build artifact"):
+                install(self.args)
+        path.write_bytes(
+            content.replace(
+                b"[compat.windows.media_keys]\nenabled = true",
+                b"[compat.windows.media_keys]\nenabled = false",
+            )
+        )
+        install(self.args)
+        self.assertFalse(helper.exists())
+
     def test_default_output_policy_uses_standard_install_without_enabling_routing_writes(self):
         install(self.args)
         path = self.config / "deckbridge/config.toml"

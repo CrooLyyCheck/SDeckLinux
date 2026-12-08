@@ -70,5 +70,11 @@ def launch(config: Config, *, no_sandbox: bool = False, software: bool = False) 
         status = repair_before_launch(config, data=data, state=state / "deckbridge")
         # Fixed status word only; a failed repair never blocks the original application.
         print("DeckBridge Core Audio registration: " + status, file=sys.stderr, flush=True)
+    if config.windows_media_keys:
+        from ...windows.media_keys.runtime import spawn_helper
+
+        state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+        status = spawn_helper(config, data=data, state=state / "deckbridge")
+        print("DeckBridge media keys helper: " + status, file=sys.stderr, flush=True)
     # Existing installer retains all Wine fixes and its original foreground lifecycle.
     os.execve(launcher, [str(launcher)], env)  # noqa: S606 - fixed owned launcher, no caller argv

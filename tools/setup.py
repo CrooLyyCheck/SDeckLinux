@@ -48,15 +48,25 @@ def setup(mode: str | None = None) -> int:
             / "deckbridge/config.toml"
         )
         if config_path.exists():
-            if load(config_path).windows_core_audio:
+            current = load(config_path)
+            targets = [
+                target
+                for enabled, target in (
+                    (current.windows_core_audio, "native-core-audio"),
+                    (current.windows_media_keys, "native-media-keys"),
+                )
+                if enabled
+            ]
+            if targets:
                 subprocess.run(  # noqa: S603 - pinned, isolated compiler; no system installation
                     [sys.executable, str(ROOT / "tools/prepare_native.py")],
                     cwd=ROOT,
                     check=True,
                     timeout=180,
                 )
-                subprocess.run(  # noqa: S603,S607 - optional source build, fixed target
-                    ["/usr/bin/make", "native-core-audio"], cwd=ROOT, check=True, timeout=120
+            for target in targets:
+                subprocess.run(  # noqa: S603 - optional source build, fixed target
+                    ["/usr/bin/make", target], cwd=ROOT, check=True, timeout=120
                 )
         command = [
             sys.executable,

@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_LIBRARY = ROOT / ".local/native/deckbridge-core-audio.dll"
+NATIVE_MEDIA_KEYS = ROOT / ".local/native/deckbridge-media-keys.exe"
 DESKTOP = "io.deckbridge.UrlHandler.desktop"
 MIME = "x-scheme-handler/streamdeck"
 sys.path.insert(0, str(ROOT))
@@ -34,6 +35,7 @@ from deckbridge.compat.windows.core_audio import (  # noqa: E402
     activation,
     policy_activation,
 )
+from deckbridge.compat.windows.media_keys import runtime as media_keys  # noqa: E402
 from deckbridge.config import load  # noqa: E402
 from deckbridge.protocol import BridgeError  # noqa: E402
 
@@ -255,9 +257,9 @@ def install(args: argparse.Namespace) -> None:
     existing_config_path = config / "deckbridge/config.toml"
     if existing_config_path.is_symlink():
         raise RuntimeError("Config symlink refused")
-    core_audio_enabled = (
-        load(existing_config_path).windows_core_audio if existing_config_path.exists() else False
-    )
+    existing = load(existing_config_path) if existing_config_path.exists() else None
+    core_audio_enabled = existing.windows_core_audio if existing else False
+    media_keys_enabled = existing.windows_media_keys if existing else False
     files = {
         runtime / "deckbridge" / p.relative_to(ROOT / "deckbridge"): (p.read_bytes(), 0o600)
         for p in sorted((ROOT / "deckbridge").rglob("*"))
@@ -294,6 +296,19 @@ def install(args: argparse.Namespace) -> None:
         else:
             token_content = secrets.token_bytes(32)
         files[token] = (token_content, 0o600)
+    if media_keys_enabled:
+        info = NATIVE_MEDIA_KEYS.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o022
+            or not 0 < info.st_size <= media_keys.HELPER_LIMIT
+        ):
+            raise RuntimeError("Unsafe native media keys build artifact")
+        content = NATIVE_MEDIA_KEYS.read_bytes()
+        if len(content) > media_keys.HELPER_LIMIT or not content.startswith(b"MZ"):
+            raise RuntimeError("Expected native media keys build artifact")
+        files[media_keys.helper_path(data)] = (content, 0o600)
     dependencies = ROOT / ".local/runtime-dependencies"
     if not (dependencies / "websockets/__init__.py").is_file():
         raise RuntimeError("Run make setup to prepare the hash-verified runtime dependency")
@@ -382,6 +397,8 @@ enabled = true
 [compat.windows.core_audio]
 enabled = false
 default_output = false
+[compat.windows.media_keys]
+enabled = false
 """
     config_content = config_original if config_original is not None else cfg.encode()
     mode = getattr(args, "webview_mode", None)
@@ -482,6 +499,8 @@ default_output = false
         atomic(manifest_path, json.dumps(manifest, indent=2).encode())
     if effective_config.windows_core_audio != core_audio_enabled:
         raise RuntimeError("Core Audio configuration changed during installation")
+    if effective_config.windows_media_keys != media_keys_enabled:
+        raise RuntimeError("Media keys configuration changed during installation")
     activation.synchronize(
         prefix,
         data,

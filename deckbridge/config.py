@@ -63,6 +63,7 @@ class Config:
     wine_font_fallback: bool = True
     windows_core_audio: bool = False
     windows_default_output: bool = False
+    windows_media_keys: bool = False
 
 
 def absolute(value: object) -> Path:
@@ -136,8 +137,14 @@ def load(path: Path) -> Config:
         raise BridgeError("invalid_audio_config")
     adapter = compat.get("volume_controller", {})
     windows = compat.get("windows", {})
-    if not isinstance(windows, dict) or set(windows) - {"fonts", "core_audio"}:
+    if not isinstance(windows, dict) or set(windows) - {"fonts", "core_audio", "media_keys"}:
         raise BridgeError("invalid_webview_config")
+    media_keys = windows.get("media_keys", {})
+    if not isinstance(media_keys, dict) or set(media_keys) - {"enabled"}:
+        raise BridgeError("invalid_media_keys_config")
+    media_keys_enabled = media_keys.get("enabled", False)
+    if type(media_keys_enabled) is not bool:
+        raise BridgeError("invalid_media_keys_config")
     fonts = windows.get("fonts", {})
     if not isinstance(fonts, dict) or set(fonts) - {"enabled"}:
         raise BridgeError("invalid_webview_config")
@@ -235,4 +242,5 @@ def load(path: Path) -> Config:
         font_fallback,
         core_audio_enabled,
         default_output_enabled,
+        media_keys_enabled,
     )

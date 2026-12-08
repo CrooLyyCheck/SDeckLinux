@@ -5,3 +5,18 @@ __pycache__/
 .local/
 dist/
 *.egg-info/
+
+# Local credentials, diagnostics and Stream Deck data never enter version control.
+.env
+.env.*
+!.env.example
+!.env.template
+logs/
+*.log
+*.log.*
+*.part
+/prefix/
+/backups/
+/cache/
+*.streamDeckProfile
+*.sdProfile/

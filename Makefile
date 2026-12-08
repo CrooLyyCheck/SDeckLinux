@@ -11,14 +11,17 @@ setup:
 	$(DEV_PYTHON) -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
 	$(DEV_PYTHON) tools/prepare_runtime.py
 
+INSTALLER_SHELL = installer/streamdeck-wine.sh installer/scripts/distro.sh installer/scripts/system-dependencies.sh installer/udev/configure-hid.sh
+
 check:
-	$(DEV_PYTHON) -m ruff format --check deckbridge tests tools
-	$(DEV_PYTHON) -m ruff check deckbridge tests tools
-	$(PYTHON) -m compileall -q deckbridge tests tools
+	$(DEV_PYTHON) -m ruff format --check deckbridge tests tools installer
+	$(DEV_PYTHON) -m ruff check deckbridge tests tools installer
+	$(PYTHON) -m compileall -q deckbridge tests tools installer
+	bash -n $(INSTALLER_SHELL)
 	$(DEV_PYTHON) -m unittest discover -s tests -v
 
 format:
-	$(DEV_PYTHON) -m ruff format deckbridge tests tools
+	$(DEV_PYTHON) -m ruff format deckbridge tests tools installer
 
 native-probe:
 	@test -x "$(NATIVE_CC)" || { echo 'Prepare the isolated compiler described in tools/native/README.md'; exit 1; }

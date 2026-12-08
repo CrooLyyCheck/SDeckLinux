@@ -1,0 +1,3 @@
+# Optional fallback only. Fedora 44 already tags this model through hwdb/uaccess.
+# Must sort before 73-seat-late.rules, which applies the active-seat ACL.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="0fd9", ATTRS{idProduct}=="0080", TAG+="uaccess"

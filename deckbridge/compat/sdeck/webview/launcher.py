@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shlex
 import stat
+import sys
 from pathlib import Path
 
 from ....config import Config
@@ -62,5 +63,12 @@ def launch(config: Config, *, no_sandbox: bool = False, software: bool = False) 
         dict(os.environ),
         software=config.streamdeck_webview_software or software,
     )
+    if config.windows_core_audio:
+        from ...windows.core_audio.maintenance import repair_before_launch
+
+        state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+        status = repair_before_launch(config, data=data, state=state / "deckbridge")
+        # Fixed status word only; a failed repair never blocks the original application.
+        print("DeckBridge Core Audio registration: " + status, file=sys.stderr, flush=True)
     # Existing installer retains all Wine fixes and its original foreground lifecycle.
     os.execve(launcher, [str(launcher)], env)  # noqa: S606 - fixed owned launcher, no caller argv

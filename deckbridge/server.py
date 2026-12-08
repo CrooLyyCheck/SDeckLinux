@@ -125,6 +125,18 @@ class Server:
                         "volume_controller": dict(self.audio.adapter_status),
                         "windows_core_audio": dict(self.core_audio_status),
                     }
+                    if self.config.windows_core_audio:
+                        from .compat.windows.core_audio.maintenance import registration_state
+
+                        # Read-only hive view: "wine" means prefix maintenance
+                        # restored the stock factory; the next DeckBridge launch repairs it.
+                        result["audio"]["windows_core_audio"][
+                            "registration"
+                        ] = await asyncio.to_thread(
+                            registration_state,
+                            self.config.prefix,
+                            Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")),
+                        )
             else:
                 result = await execute(self.config, request.params, audio=self.audio)
             reply = {"v": 1, "id": request_id, "result": result}

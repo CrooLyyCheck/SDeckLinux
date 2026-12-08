@@ -77,6 +77,38 @@ through both a named Virtuoso endpoint and Default. Input hardware, physical mut
 and dials remain unverified. The probe-only Node activation bootstrap remains
 isolated from ordinary installation.
 
+## Wine updates
+
+Wine records the time it last updated a prefix in `.update-timestamp`. When that
+value differs from the modification time of the installed `wine.inf`, Wine runs
+`wineboot --update` at the next start. The update re-registers Wine's DLLs, which
+restores the stock `InprocServer32` value of the MMDevice class. Plugins then talk
+to Wine's own implementation again: volume keys stop affecting native devices,
+without an error. This happened after the move from Fedora's Wine 11.20 Staging
+to CachyOS's Wine 11.23. The registry showed Wine's value, and re-applying the
+owned registration (after a verified backup) restored Output Device Control.
+
+`deckbridge streamdeck` now calls `maintenance.repair_before_launch` before
+starting the application, only when the feature is enabled and recorded as
+installed:
+
+1. Verify the installed library against its manifest hash.
+2. If a prefix update is pending, run `wineboot --update` first (bounded,
+   `winemenubuilder` disabled). Otherwise the update would run inside the
+   application start and undo the repair.
+3. Classify the registration read-only from `system.reg`: `deckbridge`, `wine`,
+   `other`, `absent` or `unknown`. User and unknown values are preserved.
+4. Re-apply only a stock Wine value, using the existing activation journal and
+   registry snapshot, then read it back.
+
+The launcher prints one status line (`current`, `repaired`, `preserved`,
+`unavailable`, `update-failed`, `not-installed`, `disabled`).
+`deckbridge diagnose` reports the read-only classification as
+`audio.windows_core_audio.registration`. Hardware-free tests cover pending and
+current timestamps, repair, preservation of user values and the launcher order.
+The first live start after the change reported `current`. The automatic repair
+path itself will first run live at the next Wine package update.
+
 ## Responsiveness
 
 Recent process IDs are lookup hints only: every connection still checks current

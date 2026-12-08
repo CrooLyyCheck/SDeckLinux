@@ -3,46 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 import os
-import stat
 from pathlib import Path
 
 from ....backends.audio.defaults import DefaultOutputBackend
 from ....config import Config
+from ..artifacts import installed_artifact
 from .activation import library_path
 from .transport import endpoint_server
 
 
 def installed_library(data: Path, state: Path) -> Path:
-    library = library_path(data)
-    manifest_path = state / "install.json"
-    contents = {}
-    for path, limit in ((library, 4 * 1024 * 1024), (manifest_path, 1024 * 1024)):
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if (
-                not stat.S_ISREG(info.st_mode)
-                or info.st_uid != os.getuid()
-                or info.st_mode & 0o077
-                or not 0 < info.st_size <= limit
-            ):
-                raise RuntimeError("Unsafe Core Audio runtime ownership")
-            contents[path] = stream.read(limit + 1)
-        if len(contents[path]) > limit:
-            raise RuntimeError("Unsafe Core Audio runtime ownership")
-    manifest = json.loads(contents[manifest_path])
-    if (
-        not isinstance(manifest, dict)
-        or manifest.get("version") != 1
-        or not isinstance(manifest.get("files"), dict)
-        or hashlib.sha256(contents[library]).hexdigest()
-        != manifest.get("files", {}).get(str(library))
-    ):
-        raise RuntimeError("Core Audio runtime hash mismatch")
-    return library
+    return installed_artifact(library_path(data), state, 4 * 1024 * 1024)
 
 
 async def run(config: Config, backend, status: dict) -> None:

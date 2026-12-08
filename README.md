@@ -10,9 +10,10 @@ with Wine providing the Windows execution environment.
 
 ## Installation
 
-Start with an existing official Stream Deck installation under the supported
-`streamdeck-wine` installer. Download this repository using **Code → Download ZIP**,
-extract it, open a terminal in the extracted folder, and run:
+Download this repository using **Code → Download ZIP**, extract it and open a
+terminal in the extracted folder. If the official Stream Deck is not installed
+yet, install it first with the bundled [Wine installer](installer/README.md)
+(Fedora and Arch/CachyOS). Then run:
 
 ```bash
 make install
@@ -35,15 +36,17 @@ plugin. Reusable Linux backends provide host functionality independently of
 those interfaces. Each integration has an explicit scope and can be disabled.
 
 ```text
+installer/                       # Official Stream Deck in an isolated Wine prefix
 deckbridge/compat/sdeck/          # Stream Deck application interfaces
   oauth/                        # URL and authorization handoff
   webview/                      # Browser startup and native surface rendering
-deckbridge/compat/windows/       # Shared Wine fonts and experimental Core Audio
+deckbridge/compat/windows/       # Shared Wine fonts, experimental Core Audio and media keys
 deckbridge/compat/plugins/       # Versioned plugin interfaces
   volume_controller/            # Audio Router service contract
 deckbridge/backends/             # Reusable Linux implementations
   audio/                        # PipeWire / PipeWire-Pulse
   desktop/                      # Desktop metadata and icons
+  media/                        # MPRIS media players
 ```
 
 The [architecture document](docs/ARCHITECTURE.md) defines the layer boundaries,

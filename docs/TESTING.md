@@ -3,13 +3,21 @@
 ## Default: hardware-free
 
 `make setup` creates the local development environment. `make check` runs Ruff
-format/lint, Python byte compilation and unittest discovery. Tests use temporary
+format/lint, Python byte compilation, `bash -n` for the installer scripts and
+unittest discovery. Installer tests (`tests/test_installer_*.py`) run the real
+installer scripts against fake `pacman`, `pkexec`, `sudo`, `rpm` and `wine`
+commands. The Wine audit tests read the installed Wine modules and modify only
+temporary copies; they are skipped where no audited Wine package is installed. Tests use temporary
 configuration/installer trees, real local Unix sockets and a deliberately hung
 Python helper that must be killed and reaped at the test deadline. They do not
 start Wine, touch the real prefix, press buttons, inject input or alter audio.
 Audio tests cover grouping, stale identities, write policies, scalar units,
 events, fixture ownership and real ephemeral WebSocket framing. Transport tests
 mock process identity; separate real-process acceptance is recorded in STATUS.
+
+Core Audio maintenance tests use temporary prefix trees and fake `wineboot`;
+media-key tests use a fake `busctl`, a fake device backend and real loopback
+sockets. They never press keys, contact a real player or change volume.
 
 Provider mocks verify the Wine argv/allowlist contract only. They are not evidence
 of Wine, Wayland or physical hardware functionality.
@@ -181,6 +189,14 @@ COM run is read-only; simulated notifications change only memory-held models.
 Original-addon fixture setters require separate explicit consent for the null
 output, even when the existing stream fixture was previously approved. Neither
 probe establishes physical IO key/dial acceptance or enables the normal loader.
+
+## System media/volume key acceptance
+
+Physical acceptance is opt-in because it changes real playback and the default
+output volume. After consent: enable the feature, install, Quit/reopen from the
+menu, start a native player and press each original Multimedia key once. Then
+compare `deckbridge diagnose` `media_keys` counters with the number of presses.
+Record which keys were pressed; untested keys (currently Stop) stay untested.
 
 ## Explicit WebEngine inspector comparison
 

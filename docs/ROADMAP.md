@@ -8,6 +8,7 @@
 | 3 — Wayland hotkey/text | Not implemented | Approved harmless KDE window: Ctrl+A/C/V, Polish Unicode, Wine regression, permission revocation, no stuck modifiers |
 | 4 — PipeWire/Volume Controller | Backend and pinned adapter installed; native discovery, CLI and physical fixture volume accepted; normal app control enabled by user | Real per-stream CLI read/write/mute/events; original unmodified Volume Controller lists/controls Fedora apps, or exact missing boundary documented |
 | 5 — plugin compatibility | Audit only | Manifest scanner, UUID/version evidence registry, observed dependencies, per-version functional tests |
+| 6 — System media/volume keys | Implemented (opt-in); user-accepted on CachyOS except Stop | Original Multimedia keys control one MPRIS player and the native default output; no generic input injection, no vendor patch |
 
 Marketplace OAuth acceptance passed on 2026-11-07 at 23:11 Europe/Warsaw and
 continued into the original Volume Controller installation. The user's next
@@ -39,3 +40,13 @@ The original Set Audio Device key now has user-confirmed Output / Default routin
 to Virtuoso Wireless, corroborated by native readback. Reverse switching,
 independent key state and Toggle acceptance remain pending.
 See [ADR 0005](adr/0005-default-output-policy.md).
+
+On 2026-12-08 the installation moved from Fedora 44 to CachyOS. The Wine
+package change made the prefix run `wineboot --update`, which restored Wine's
+stock COM registration and silently disabled Output Device Control. The
+registration was repaired, and the launcher now checks it before every start
+(see [Core Audio](compat/windows/core-audio.md#wine-updates)). The same session
+added stage 6: the System plugin's Multimedia keys reach native players and the
+default output through the [media-key bridge](compat/windows/media-keys.md)
+([ADR 0006](adr/0006-media-key-bridge.md)). Stage 3 (generic Wayland input)
+remains unimplemented; stage 6 deliberately avoids it.

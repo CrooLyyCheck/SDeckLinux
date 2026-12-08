@@ -2,8 +2,8 @@
 
 ## Standard installation
 
-Run `make install` from this repository for the supported existing
-`streamdeck-wine` installation. This is the normal install/update operation: it
+Run `make install` from this repository for an installation made by the bundled
+[Wine installer](../installer/README.md) (`streamdeck-wine`). This is the normal install/update operation: it
 prepares the isolated, hash-pinned dependencies and installs all host integration.
 Python >= 3.11 and `make` must already be installed. `bash install.sh` is an alias
 for the same installation flow, not an additional repair step.
@@ -30,10 +30,11 @@ them. Advanced users can use `--no-menu` below to leave a custom shortcut alone.
 
 ## Requirements and scope
 
-This repository integrates with an **existing, separately installed official
-Stream Deck application under Wine**. It does not download Elgato software,
-create a fresh Wine prefix or include the original `streamdeck-wine` installer.
-The audited installation used that installer layout. The
+DeckBridge integrates with an **official Stream Deck application under Wine**,
+installed by the bundled `streamdeck-wine` [installer](../installer/README.md).
+Only that installer downloads Elgato software (from Elgato's own URL) and creates
+the owned Wine prefix; `make install` never does. The installer supports Fedora
+(DNF) and Arch/CachyOS (pacman). The audited installation uses its layout. The
 `deckbridge streamdeck` launcher requires its owned prefix/launcher; unsupported
 layouts fail explicitly. Bridge installation still requires an explicitly
 selected, audited prefix.
@@ -236,6 +237,30 @@ devices`. The native command is `deckbridge audio default-output DEVICE_ID`.
 It changes the native output default and can affect default-following playback;
 do not run it as an incidental test. Input and Communications routing are outside
 this first scope. See [implementation and acceptance](compat/plugins/audio-switcher.md).
+
+## Optional System media and volume keys
+
+Stream Deck's built-in Multimedia actions send Windows media keys that never
+leave Wine. To make them control native players and the default output, opt in:
+
+```toml
+[compat.windows.media_keys]
+enabled = true
+```
+
+Then run `make install`, fully Quit the application and start it from the menu
+entry (`deckbridge streamdeck`). Play/Pause, Previous, Next and Stop go to one
+MPRIS player: a playing one first, then paused, then stopped. Mute and Volume
+Down/Up change the native default output by two points per press, like Windows.
+Volume keys additionally need the native audio backend and
+`[audio] allow_output_write = true`. Setting `enabled = false` and rerunning
+`make install` removes the helper. Scope, security boundary and diagnostics:
+[media keys](compat/windows/media-keys.md).
+
+If Output Device Control stops working after a Wine package update, start the
+application once through the menu entry. The launcher repairs the Core Audio
+registration before the start; `deckbridge diagnose` shows
+`registration: deckbridge` when it is in place.
 
 ## Original plugin settings under Wine
 

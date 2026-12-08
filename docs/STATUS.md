@@ -1,4 +1,82 @@
-# Status — 2026-11-17, Europe/Warsaw
+# Status — 2026-12-09, Europe/Warsaw
+
+## CachyOS migration
+
+The working installation moved from Fedora 44 to CachyOS with the existing
+prefix, profiles and DeckBridge configuration.
+
+| Item | Observed state |
+| --- | --- |
+| Host | CachyOS, kernel `7.3.7-2-cachyos-eac` (lockdown integrity, enforced module signatures), KDE Plasma `6.8.4`, Wayland |
+| Wine | `wine 11.23-1.1` from `cachyos-extra-znver4` (non-staging); PE modules without symbol tables |
+| Audio | PipeWire `1.6.12`, WirePlumber `0.5.19` |
+| Device | MK.2 `0fd9:0080` with distribution `uaccess`; no project udev rule |
+| Toolchain | Python `3.14.10`; MinGW from the pinned portable toolchain only |
+
+No kernel module, DKMS package, udev rule or security setting was added.
+
+### Output Device Control: registration reverted by the Wine update
+
+Reported: Volume Controller's Output Device Control changed nothing for Default
+or a selected NVIDIA GPU output, while the Auto mixer worked. The prefix registry
+showed Wine's stock `InprocServer32` for the MMDevice class instead of the owned
+bridge. The prefix's `.update-timestamp` no longer matched the new package's
+`wine.inf`, so the first start ran `wineboot --update`, which re-registered
+Wine's DLLs. After a SHA256-verified backup of the changed prefix files, the
+owned registration was re-applied through the installer's activation path. After
+restarting the application, the user confirmed control of both Default and the
+NVIDIA output.
+
+To prevent a silent repeat, the launcher now runs a pending prefix update itself
+and re-applies only a stock Wine value before the application starts.
+`deckbridge diagnose` reports the registration state. The first live start after
+the change printed `registration: current`. The repair path is unit-tested and
+will first run live at the next Wine update. Details:
+[Core Audio, Wine updates](compat/windows/core-audio.md#wine-updates).
+
+### System Multimedia keys
+
+Reported: Play/Pause, Previous and Next from the System plugin did nothing. The
+Fedora baseline had no coverage of these keys. A probe confirmed that Wine
+delivers the application's `SendInput` media keys to a low-level hook in another
+process of the same prefix, flagged as injected. The new opt-in
+[media-key bridge](compat/windows/media-keys.md)
+([ADR 0006](adr/0006-media-key-bridge.md)) forwards them as fixed command
+numbers. The daemon sends transport keys to one MPRIS player and volume keys to
+the native default output.
+
+The first deployment covered transport keys. The user confirmed Play/Pause,
+Previous and Next, and reported that Mute and Volume Down/Up still did nothing.
+After Windows volume-key semantics were added and redeployed, the user confirmed
+all six keys. `deckbridge diagnose` showed 18 commands, 0 failed and 0 rejected.
+Stop was not pressed. Each deployment was preceded by a verified backup of the
+installed runtime and configuration. **205 hardware-free tests pass.**
+
+### Log noise and imported paths
+
+Stream Deck repeatedly calls `WTSQuerySessionInformationW` with class 25
+(`WTSSessionInfoEx`) while checking whether the active console user is the
+current user. Wine does not implement this class (Staging does not either), so
+the call returns FALSE. The application treats that as the same user and runs
+the action. The log entries are harmless; nothing was patched.
+
+Some profile paths imported from Windows keep the previous account name
+spelling. Wine resolves them case-insensitively, so they were left unchanged.
+
+### Installer port and Wine audit
+
+The installer, previously the separate private `streamdeck-linux` repository,
+now lives in [`installer/`](../installer/README.md) and is covered by `make check`
+(22 additional tests). It selects DNF or pacman from `/etc/os-release`. On Arch-like systems, dependencies are installed through
+`pkexec pacman -S --needed` without a partial upgrade, and `repo-check` reads the
+local sync database. Diagnostics list pacman packages. The #59891 static audit
+verifies module digests against the pacman `mtree`. It locates functions in the
+stripped CachyOS modules through the PE export table, the `__func__` debug-name
+string and `.pdata`. All four checks pass on `wine 11.23-1.1`, offline. During
+the investigation, `objdump` queried the configured public debuginfod servers
+with the three module build IDs and found no debug files; the audit now disables
+debuginfod. `msitools` and `icoutils` are not installed on this host. They are
+needed only for a fresh MSI installation.
 
 ## Native endpoint display names
 

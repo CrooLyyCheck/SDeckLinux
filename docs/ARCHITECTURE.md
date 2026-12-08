@@ -28,6 +28,7 @@ The diagram describes responsibilities; the exact transports are shown below.
 | Layer | Ownership | Dependency rule |
 | --- | --- | --- |
 | Windows execution | Existing Wine installation and original vendor software | Preserve working behavior; audit a missing boundary before adding an implementation. |
+| Application installation | `installer/` (`streamdeck-wine`) | Installs the original application into an owned prefix and provides the launcher and diagnostics; Bash and standalone Python, never imports `deckbridge`. Its prefix and launcher paths are the stable contract DeckBridge relies on. |
 | Application compatibility | `deckbridge/compat/sdeck/<service>/` | Stream Deck-specific URL, authorization and renderer integration; no plugin-specific wire fields. |
 | Plugin compatibility | `deckbridge/compat/plugins/<plugin_name>/` | Exact plugin contracts, version checks and translations into reusable host operations. |
 | Shared Windows compatibility | `deckbridge/compat/windows/` | Wine font-family fallback and bounded registry access; shared by consumers, without plugin wire fields. |
@@ -116,6 +117,10 @@ and prefix-local Liberation Sans font fix remain intact.
 | `deckbridge.backends.audio.devices` | Native endpoint inventory, independent input/output gates, exact identity and verified balanced writes |
 | `deckbridge.backends.audio.defaults` | Independently gated, identity-checked default-output selection and verified readback |
 | `deckbridge.compat.windows.core_audio` | Optional shared COM endpoint wrappers, callbacks, Wine identity translation, scoped activation and bounded native RPC |
+| `deckbridge.compat.windows.core_audio.maintenance` | Read-only COM registration classification and launch-time repair after a Wine prefix update |
+| `deckbridge.compat.windows.peers` / `artifacts` | Shared Wine peer authorization through `/proc` and hash-verified installed native artifacts |
+| `deckbridge.compat.windows.media_keys` | PE key-observer helper lifecycle, fixed-frame loopback service and Windows media/volume key semantics |
+| `deckbridge.backends.media` | MPRIS player listing, single-player selection and transport control through `busctl`; no metadata exposure |
 | `deckbridge.backends.desktop` | Bounded native named-icon lookup/rendering using existing system GI packages |
 | `deckbridge.compat.plugins.volume_controller` | Observed vendor contract, process authentication, RPC and notifications |
 | `tools/install.py` | Hash-tracked user integration and scoped MIME restoration |
@@ -220,6 +225,13 @@ endpoint backend now implements input/output scalar and mute commands with
 independent default-off gates. Opted-in original-addon launches use the shared
 prefix-local COM boundary; its remaining acceptance limits are described in the
 [Core Audio notes](compat/windows/core-audio.md).
+
+The System plugin's Multimedia keys use a separate path. Windows `SendInput`
+media keys stay inside Wine, so a PE helper observes them in the owned prefix and
+sends fixed command numbers to the daemon. The daemon maps transport keys to
+one MPRIS player and volume keys to the native default output through the same
+gated device backend. See [media keys](compat/windows/media-keys.md) and
+[ADR 0006](adr/0006-media-key-bridge.md).
 
 Native icons are backend metadata, not plugin fields. A bounded worker uses
 existing system-Python GI/GTK3/GdkPixbuf so the core daemon needs no new Python

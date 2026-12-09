@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Stream Deck for Linux
+Comment=Installs the official Elgato Stream Deck app in Wine and DeckBridge
+Icon=system-software-install
+Exec=sh -c "exec \\"\\$(dirname \\"\\$0\\")/install-wizard.sh\\"" %k
+Terminal=true
+Categories=Utility;

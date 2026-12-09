@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1] / "installer"
 DEPENDENCIES = ROOT / "scripts/system-dependencies.sh"
 LAUNCHER = ROOT / "streamdeck-wine.sh"
 COMMANDS = (
-    "wine wineboot wineserver curl python3 lsusb getfacl msiinfo wrestool rg objdump flock fc-match"
+    "wine wineboot wineserver curl python3 lsusb getfacl msiinfo wrestool rg objdump flock "
+    "fc-match make 7z pw-dump pactl"
 ).split()
 RECORDER = (
     "import json, os, pathlib, sys\n"
@@ -49,7 +50,7 @@ class Fixture(unittest.TestCase):
 
 
 class SystemDependenciesTests(Fixture):
-    def run_script(self, release, present=COMMANDS):
+    def run_script(self, release, present=COMMANDS, *options):
         for command in present:
             self.fake(command)
         env = {
@@ -59,7 +60,7 @@ class SystemDependenciesTests(Fixture):
             "STREAMDECK_OS_RELEASE": str(release),
         }
         return subprocess.run(  # noqa: S603 - fixed bash and repository script, fake tools only
-            ["/usr/bin/bash", str(DEPENDENCIES)],
+            ["/usr/bin/bash", str(DEPENDENCIES), *options],
             env=env,
             capture_output=True,
             text=True,
@@ -144,6 +145,69 @@ class SystemDependenciesTests(Fixture):
         result = self.run_script(self.os_release("cachyos", "arch"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("All required commands are installed.", result.stdout)
+        self.assertEqual(self.elevations(), [])
+
+    def test_list_prints_missing_packages_without_elevation(self):
+        self.fake("pacman")
+        self.fake("pkexec")
+        present = [c for c in COMMANDS if c not in {"msiinfo", "7z", "pactl"}]
+        result = self.run_script(self.os_release("cachyos", "arch"), present, "--list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), ["msitools", "7zip", "libpulse"])
+        self.assertEqual(self.elevations(), [])
+
+    def test_list_on_complete_system_prints_nothing(self):
+        self.fake("pacman")
+        result = self.run_script(self.os_release("cachyos", "arch"), COMMANDS, "--list")
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_approved_arch_install_uses_pkexec_without_second_prompt(self):
+        pacman = self.fake("pacman")
+        self.fake("pkexec")
+        self.fake("sudo")
+        present = [c for c in COMMANDS if c != "msiinfo"]
+        result = self.run_script(self.os_release("cachyos", "arch"), present, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.elevations(),
+            [
+                {
+                    "target": "pkexec",
+                    "args": [str(pacman), "-S", "--needed", "--noconfirm", "--", "msitools"],
+                }
+            ],
+        )
+
+    def test_approved_fedora_install_uses_pkexec_and_fedora_repositories(self):
+        self.fake("rpm")
+        dnf = self.fake("dnf")
+        self.fake("pkexec")
+        present = [c for c in COMMANDS if c != "make"]
+        result = self.run_script(self.os_release("fedora"), present, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.elevations(),
+            [
+                {
+                    "target": "pkexec",
+                    "args": [str(dnf), "--repo=fedora", "--repo=updates", "install", "-y", "make"],
+                }
+            ],
+        )
+
+    def test_approved_install_without_pkexec_fails_without_elevation(self):
+        self.fake("pacman")
+        self.fake("sudo")
+        present = [c for c in COMMANDS if c != "msiinfo"]
+        result = self.run_script(self.os_release("cachyos", "arch"), present, "--yes")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("pkexec is required", result.stderr)
+        self.assertEqual(self.elevations(), [])
+
+    def test_unknown_option_is_refused(self):
+        self.fake("pkexec")
+        result = self.run_script(self.os_release("cachyos", "arch"), COMMANDS, "--force")
+        self.assertEqual(result.returncode, 2)
         self.assertEqual(self.elevations(), [])
 
     def test_unknown_distribution_fails_without_running_anything(self):

@@ -11,7 +11,7 @@ setup:
 	$(DEV_PYTHON) -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
 	$(DEV_PYTHON) tools/prepare_runtime.py
 
-INSTALLER_SHELL = installer/streamdeck-wine.sh installer/scripts/distro.sh installer/scripts/system-dependencies.sh installer/udev/configure-hid.sh
+INSTALLER_SHELL = install-wizard.sh installer/streamdeck-wine.sh installer/scripts/distro.sh installer/scripts/system-dependencies.sh installer/udev/configure-hid.sh
 
 check:
 	$(DEV_PYTHON) -m ruff format --check deckbridge tests tools installer

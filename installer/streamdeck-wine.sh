@@ -157,6 +157,14 @@ PY
     fi
     say 'SHA256 records downloaded bytes; it is not an independently published vendor checksum.'
 }
+license_text() {
+    # Show the vendor license page that the silent MSI installation skips.
+    # Exit 3: the MSI was downloaded and verified, but its text was unreadable.
+    [[ $# -eq 1 && -n $1 ]] || die 'Usage: license OUTPUT-FILE'
+    need 7z
+    download
+    python3 "$SOURCE_DIR/scripts/extract-license.py" "$MSI" "$1" || { say 'License text could not be read from the MSI.'; exit 3; }
+}
 prepare_prefix() {
     check_paths
     if [[ ! -e $BASE ]]; then
@@ -235,7 +243,7 @@ integrate() {
     tmp=$(mktemp -d "$CACHE/integration.XXXXXX")
     # Install a self-contained, hash-tracked copy; moving this checkout is safe.
     managed_copy "$SOURCE_DIR/streamdeck-wine.sh" "$BASE/tools/streamdeck-wine.sh" 700
-    for file in hardware-diagnostics.py validate-msi.py distro.sh system-dependencies.sh audit-wine.py prepare-firewall-workaround.py process-status.py configure-prefix-fonts.py; do
+    for file in hardware-diagnostics.py validate-msi.py distro.sh system-dependencies.sh audit-wine.py prepare-firewall-workaround.py process-status.py configure-prefix-fonts.py extract-license.py; do
         managed_copy "$SOURCE_DIR/scripts/$file" "$BASE/tools/scripts/$file" 700
     done
     for file in configure-hid.sh 70-streamdeck-mk2-wine.rules; do
@@ -448,10 +456,11 @@ case "$COMMAND" in
     diagnose) diagnose ;;
     repo-check) repo_check ;;
     download) download ;;
+    license) license_text "$@" ;;
     install) install_app "$@" ;;
     launch) launch "$@" ;;
     stop) stop_app ;;
     autostart-enable) autostart "$@" ;;
     uninstall) uninstall "$@" ;;
-    *) printf 'Usage: %s {diagnose|repo-check|download|install [--allow-admin] [--allow-firewall-workaround]|launch|stop|autostart-enable --approved|uninstall --yes}\n' "$0" ;;
+    *) printf 'Usage: %s {diagnose|repo-check|download|license OUTPUT-FILE|install [--allow-admin] [--allow-firewall-workaround]|launch|stop|autostart-enable --approved|uninstall --yes}\n' "$0" ;;
 esac

@@ -38,7 +38,9 @@ boundaries are in [STATUS.md](STATUS.md).
 | 🟢 | Notification popup rendering | User-confirmed after applying the application's native software-renderer preference; included in standard installation for the audited build. [Evidence](STATUS.md#resolved-notification-rendering-after-windows-backup-import). |
 | 🟢 | Bridge installation and removal | User-only integration with reversible, scoped MIME/portal, menu and native renderer preference changes. |
 | 🟡 | Core Audio registration after Wine updates | A Wine package change makes the prefix run `wineboot --update`, which restored Wine's own COM registration and broke Output Device Control on CachyOS. The launcher now runs a pending update first and re-applies only the owned registration before start; `deckbridge diagnose` shows its state. Unit-tested; the live start reported `current`, and the automatic repair path awaits the next Wine package update. [Details](compat/windows/core-audio.md#wine-updates). |
-| ⚪ | Stream Deck application updates | Updater behavior and compatibility after an upgrade. |
+| 🔴 | In-app application update | Under Wine the update MSI removes the installed version and then fails; observed with 8.0.0.24582. The installer turns off the background update check (its effect is not yet observed). [Details](STATUS.md#launcher-versions-and-the-80-update-incident). |
+| 🟡 | Upgrades through the installer | `install --version V --beta --upgrade` with a prefix snapshot: 7.6.1 → 8.0.0.24582 and the snapshot restore verified in an isolated prefix. |
+| ⚪ | Stream Deck 8.0.0.24582 (beta) | Installs; startup, device, plugins and DeckBridge untested. |
 
 ## Basic Stream Deck functions
 
@@ -82,6 +84,7 @@ Stream Deck Icon Library is an asset bundle and is not counted as plugin support
 | 🟡 | Arch/CachyOS installer paths | Package selection, `pkexec pacman -S --needed`, `repo-check` and diagnostics verified with fake tools and read-only on CachyOS. A fresh installation on CachyOS has not been run; the working prefix was migrated from Fedora. |
 | 🟢 | CachyOS `wine 11.23-1.1` (`cachyos-extra-znver4`, non-staging) | #59891 static audit passed on stripped modules (export table, `__func__` name, `.pdata`); pacman `mtree` digests match; MK.2 works. |
 | 🟡 | Installation wizard | Dialog order, consents, license extraction and commands verified with scripted dialogs, a stand-in `kdialog` and dry runs on CachyOS. The license text was read from the 7.6.1 MSI cached in the working prefix. The `.desktop` launcher starts the wizard next to it through KDE and GLib. A real fresh installation through the wizard, `zenity` and Fedora have not been run. |
+| 🟡 | Launcher (AppImage) | Builds; starts offscreen and through FUSE on CachyOS; pages verified offscreen. Not yet used on the desktop for an installation, upgrade or plugin change; Fedora untested. |
 | ⚪ | Other distributions and Wine builds | Not handled by the installer; dependency installation fails explicitly. |
 
 Details: [installer](../installer/README.md).

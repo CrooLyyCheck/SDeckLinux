@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import stat
 import subprocess
@@ -16,6 +18,34 @@ sys.path.insert(0, str(ROOT))
 from deckbridge.config import load  # noqa: E402
 from deckbridge.protocol import BridgeError  # noqa: E402
 from tools import features as feature_switches  # noqa: E402
+
+# A packaged build (the AppImage) ships its runtime dependencies and native helpers
+# prepared in advance, listed with their SHA256 here; nothing is built or fetched.
+PREBUILT = ROOT / "prebuilt.json"
+NATIVE_FILES = {
+    "native-core-audio": (
+        ".local/native/deckbridge-core-audio.dll",
+        ".local/native/core-audio-bootstrap.node",
+        ".local/native/core-audio-bootstrap.manifest",
+    ),
+    "native-media-keys": (".local/native/deckbridge-media-keys.exe",),
+}
+
+
+def prebuilt_files() -> set[str] | None:
+    """Verified prebuilt file list, or None for a source checkout."""
+    if not PREBUILT.is_file():
+        return None
+    files = json.loads(PREBUILT.read_text())["files"]
+    for name, expected in files.items():
+        path = ROOT / name
+        if (
+            ".." in Path(name).parts
+            or path.is_symlink()
+            or hashlib.sha256(path.read_bytes()).hexdigest() != expected
+        ):
+            raise RuntimeError("This package is damaged: a prebuilt file does not match.")
+    return set(files)
 
 
 def setup(mode: str | None = None, features: set[str] | None = None) -> int:
@@ -43,7 +73,9 @@ def setup(mode: str | None = None, features: set[str] | None = None) -> int:
             )
         print("Installing SDeckLinux, including menu integration and built-in Wine fixes...")
         print("The default Wine mode uses software rendering with the renderer sandbox off.")
-        subprocess.run(["make", "setup"], cwd=ROOT, check=True, timeout=600)  # noqa: S603,S607
+        prebuilt = prebuilt_files()
+        if prebuilt is None:
+            subprocess.run(["make", "setup"], cwd=ROOT, check=True, timeout=600)  # noqa: S603,S607
         config_path = (
             Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
             / "deckbridge/config.toml"
@@ -77,6 +109,10 @@ def setup(mode: str | None = None, features: set[str] | None = None) -> int:
                 )
                 if enabled
             ]
+            if prebuilt is not None:
+                if any(name not in prebuilt for target in targets for name in NATIVE_FILES[target]):
+                    raise RuntimeError("This package has no native helpers for these features.")
+                targets = []
             if targets:
                 subprocess.run(  # noqa: S603 - pinned, isolated compiler; no system installation
                     [sys.executable, str(ROOT / "tools/prepare_native.py")],
@@ -114,7 +150,7 @@ if __name__ == "__main__":
         "--features",
         type=feature_switches.parse,
         help="Comma-separated features to switch on, all others off, or 'none': "
-        + ", ".join(feature_switches.FEATURES),
+        + ", ".join(name for name, item in feature_switches.FEATURES.items() if item.optional),
     )
     arguments = parser.parse_args()
     raise SystemExit(setup(arguments.webview_mode, arguments.features))

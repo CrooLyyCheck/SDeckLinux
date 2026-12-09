@@ -2,9 +2,17 @@ PYTHON ?= python3
 DEV_PYTHON = .venv/bin/python
 NATIVE_CC ?= .local/toolchains/llvm-mingw-20261104-ucrt-ubuntu-22.04-x86_64/bin/x86_64-w64-mingw32-gcc
 
-.PHONY: install setup check format native-probe native-core-audio native-policy-probe native-media-keys
+.PHONY: install setup check format launcher appimage native-probe native-core-audio native-policy-probe native-media-keys
 install:
 	$(PYTHON) tools/setup.py
+
+# The graphical launcher from this checkout, with the system Qt for Python (PySide6).
+launcher:
+	$(PYTHON) -I launcher/__main__.py
+
+# dist/SDeckLinux-<version>-x86_64.AppImage; see tools/build_appimage.py.
+appimage:
+	$(PYTHON) tools/build_appimage.py
 
 setup:
 	$(PYTHON) -m venv .venv
@@ -14,14 +22,14 @@ setup:
 INSTALLER_SHELL = install-wizard.sh installer/streamdeck-wine.sh installer/scripts/distro.sh installer/scripts/system-dependencies.sh installer/udev/configure-hid.sh
 
 check:
-	$(DEV_PYTHON) -m ruff format --check deckbridge tests tools installer
-	$(DEV_PYTHON) -m ruff check deckbridge tests tools installer
-	$(PYTHON) -m compileall -q deckbridge tests tools installer
+	$(DEV_PYTHON) -m ruff format --check deckbridge launcher tests tools installer
+	$(DEV_PYTHON) -m ruff check deckbridge launcher tests tools installer
+	$(PYTHON) -m compileall -q deckbridge launcher tests tools installer
 	bash -n $(INSTALLER_SHELL)
 	$(DEV_PYTHON) -m unittest discover -s tests -v
 
 format:
-	$(DEV_PYTHON) -m ruff format deckbridge tests tools installer
+	$(DEV_PYTHON) -m ruff format deckbridge launcher tests tools installer
 
 native-probe:
 	@test -x "$(NATIVE_CC)" || { echo 'Prepare the isolated compiler described in tools/native/README.md'; exit 1; }

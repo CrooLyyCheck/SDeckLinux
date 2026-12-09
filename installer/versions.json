@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "default": "7.6.1.23033",
+  "download_prefix": "https://edge.elgato.com/egc/windows/sd/",
+  "feed": "https://gc-updates.elgato.com/windows/sd-update/final/app-version-check.json",
+  "verified": {
+    "7.6.1.23033": {
+      "msi_sha256": "a42157fa5a44f1bc0426e7aa0fa25856206bfc811f5162d3f283704172b7b3cf",
+      "workaround_sha256": "e68941f4621459b9f22be6de91d6ede0b980ae86f0917ce838ea50bcfe291d35"
+    }
+  }
+}

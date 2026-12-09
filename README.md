@@ -10,23 +10,25 @@ with Wine providing the Windows execution environment.
 
 ## Installation
 
-For Fedora and Arch-based systems such as CachyOS. KDE Plasma gets native
-dialogs; other desktops use `zenity` or questions in the terminal.
+For Fedora and Arch-based systems such as CachyOS, with KDE Plasma.
 
-1. Download `SDeckLinux-<version>.tar.gz` from the
-   [latest release](https://github.com/CrooLyyCheck/SDeckLinux/releases/latest)
-   and extract it.
-2. In the extracted folder, double-click **Install Stream Deck for Linux**
-   (`install-wizard.desktop`) and confirm if the file manager asks whether to
-   run it. In a terminal, `./install-wizard.sh` does the same.
+1. Download `SDeckLinux-<version>-x86_64.AppImage` from the
+   [latest release](https://github.com/CrooLyyCheck/SDeckLinux/releases/latest).
+2. Make it executable (file Properties → Permissions, or `chmod +x`) and open it.
+   It uses the system Python 3.11 or newer (`python3` on Fedora, `python` on
+   Arch) and brings everything else with it.
 
-The wizard asks before every step. It installs missing system packages through
-your desktop's password window and downloads the official Stream Deck from
-Elgato. It shows Elgato's license agreement and installs the app only after you
-accept it. Then it installs DeckBridge with the optional features you choose.
-Running it again keeps an existing Stream Deck installation and lets you change
-the features. `./install-wizard.sh --dry-run` shows the steps without changing
-anything.
+The launcher shows what is missing and asks before every change. It installs
+missing system packages through your desktop's password window and downloads
+the official Stream Deck from Elgato. It shows Elgato's license agreement and
+installs the app only after you accept it, then installs DeckBridge. Afterwards
+it opens and quits Stream Deck, installs newer Stream Deck versions with a
+snapshot to return to, and switches the translation layer per plugin, with an
+advanced view for every single setting. See the [launcher guide](docs/USAGE.md#launcher).
+
+The release archive `SDeckLinux-<version>.tar.gz` also contains the
+[installation wizard](docs/USAGE.md#installation-wizard) (`install-wizard.desktop`
+or `./install-wizard.sh`) with the same steps in plain dialogs.
 
 After installation, open **Stream Deck (Wine)** from your application menu.
 
@@ -81,6 +83,8 @@ make check
 
 `make check` runs formatting, lint, byte compilation and hardware-free tests.
 Host, hardware and audio mutation tests are [separate and opt-in](docs/TESTING.md).
+`make launcher` starts the launcher from the checkout with the system PySide6;
+`make appimage` [builds the AppImage](docs/USAGE.md#building-the-appimage).
 
 ## Contributing
 
@@ -93,8 +97,8 @@ Review generated code, follow the [repository rules](AGENTS.md) and
 
 ## Project scope
 
-Installation requires an existing official Stream Deck application under Wine.
-This repository does not bootstrap Wine or install Elgato software; see
+The bundled installer downloads the official Stream Deck application from
+Elgato's own server and installs it under Wine; see
 [requirements and installation](docs/USAGE.md#requirements-and-scope).
 
 The runtime package, commands, configuration paths and user service are named
@@ -102,3 +106,8 @@ The runtime package, commands, configuration paths and user service are named
 
 SDeckLinux is an independent community project, unaffiliated with Elgato.
 Vendor applications, plugins and binaries are not distributed here.
+
+## License
+
+[MIT](LICENSE). The license covers this project only, not Elgato's software,
+which stays under Elgato's own license agreement.

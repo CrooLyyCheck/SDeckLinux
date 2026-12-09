@@ -1,5 +1,72 @@
 # Usage
 
+## Launcher
+
+The launcher (`SDeckLinux-<version>-x86_64.AppImage`, or `make launcher` in a
+checkout with the system PySide6) is a window over the same supported commands
+as the wizard and the terminal. It never starts Wine just to show its pages: it
+reads the installer's state files, and it asks the package manager, Elgato's
+version feed and the process list only for reading. Every change runs one of
+the commands below, with its output in the log pane.
+
+- **Home** lists missing system packages (`system-dependencies.sh --list`) and
+  installs them after approval (`--yes`, through `pkexec`). Installation stays
+  disabled until they are present. It installs Stream Deck (license dialog
+  first, then `install`), then DeckBridge (`tools/setup.py`), and opens or quits
+  Stream Deck (`deckbridge streamdeck`, `streamdeck-wine.sh stop`).
+- **Versions** lists verified versions and the newer ones from Elgato's feed,
+  installs a newer one with `install --version V [--beta] --upgrade`, restores
+  snapshots and switches Elgato's own update check. See
+  [Stream Deck versions](#stream-deck-versions).
+- **Plugins** switches the translation layer per plugin; the advanced view
+  shows each setting. Changes are previewed, then saved with validation and a
+  backup and applied by `tools/setup.py`. See
+  [translation-layer switches](#translation-layer-switches).
+- **Diagnostics** runs `streamdeck-wine.sh diagnose` and `deckbridge diagnose`
+  and opens the log folder. Their output can contain device identifiers.
+- **Settings** switches login autostart (`autostart-enable --approved`,
+  `autostart-disable`) and, for the AppImage, its own application-menu entry.
+
+The AppImage runs with the system Python 3.11+ and contains Qt for Python 6.12
+(only the modules the window uses), DeckBridge with its WebSocket dependency and
+its native helpers built in advance, and the installer. It contains no Elgato
+software. Without FUSE, start it with `--appimage-extract-and-run`.
+
+### Stream Deck versions
+
+`installer/versions.json` lists the verified versions with the SHA256 of the
+official MSI and of its firewall-workaround copy; 7.6.1.23033 is the default.
+`streamdeck-wine.sh versions` adds the versions that Elgato's update feed offers
+at the official download address. Such a version is **beta**: it installs only
+with `--beta`, its MSI is checked structurally (product, manufacturer,
+upgrade code, version and `StreamDeck.exe` entry) instead of by a pinned
+digest, and the workaround copy may differ from the original by one byte only.
+
+```bash
+installer/streamdeck-wine.sh versions
+installer/streamdeck-wine.sh install --version 8.0.0.24582 --beta --upgrade --allow-firewall-workaround
+installer/streamdeck-wine.sh snapshots
+installer/streamdeck-wine.sh restore-snapshot 20261209-015537-7.6.1.23033 --yes
+```
+
+Replacing an installed version needs `--upgrade` and a stopped Stream Deck. The
+whole prefix is copied first (a reflink copy on btrfs, otherwise a full copy
+after a free-space check) to `~/.local/share/streamdeck-wine/snapshots/`. If the
+MSI fails, the snapshot is restored automatically. Older versions are refused,
+because the MSI refuses downgrades; restore a snapshot instead. A restore keeps
+the replaced prefix next to it, nothing is deleted.
+
+Do not update from inside the Stream Deck app. Its updater runs the new MSI in
+Wine, where the firewall step fails and the rollback leaves the old version
+removed (observed with 8.0, see [STATUS](STATUS.md#launcher-versions-and-the-80-update-incident)).
+`install` therefore sets the app's `background_check_for_update_disabled`
+setting (`--keep-update-check` skips it); `update-check status|disable|enable`
+changes it later, with a backup of `user.reg`. The menu's manual update check
+still works and must not be used.
+
+DeckBridge's native renderer preference is tied to the verified 7.6.1 binary
+and stays off for other versions; other compatibility parts are untested there.
+
 ## Installation wizard
 
 `install-wizard.sh`, or the `install-wizard.desktop` launcher next to it, runs
@@ -24,27 +91,58 @@ installs or updates DeckBridge and its features. A failed or declined step stops
 the wizard without running the later ones. `--dry-run` prints each command
 instead of running it; read-only checks still run.
 
-### Feature switches
+## Translation-layer switches
 
-`tools/setup.py --features` switches the named features on and all other ones
-off; `none` switches all off. `tools/features.py --show` lists the enabled ones.
+`tools/features.py` is the one definition used by the wizard, the launcher and
+the terminal. Features are grouped per plugin:
 
-- `media-keys`: `[compat.windows.media_keys] enabled`; needs `[audio] enabled`
-  and `allow_output_write` for the volume keys.
-- `volume-controller`: `[compat.volume_controller] enabled`; needs
-  `[audio] enabled`, `allow_write` and `allow_system_write`.
-- `device-control`: `[compat.windows.core_audio] enabled`; needs
-  `[audio] enabled`, `allow_output_write` and `allow_input_write`.
-- `audio-switcher`: `[compat.windows.core_audio] default_output`; needs
-  `[audio] enabled` and `allow_default_output_write`, and includes
-  `device-control`.
+| Group | Feature | Setting |
+| --- | --- | --- |
+| Stream Deck app | `deep-links` | `[features] deep_links` |
+| Stream Deck app | `webview-compatible` | `[compat.sdeck.webview]` software rendering, renderer sandbox off |
+| Stream Deck app | `font-fallback` | `[compat.windows.fonts] enabled` |
+| Elgato Volume Controller | `volume-controller` | `[compat.volume_controller] enabled`; needs `[audio] enabled`, `allow_write`, `allow_system_write` |
+| Elgato Volume Controller | `device-control` | `[compat.windows.core_audio] enabled`; needs `[audio] enabled`, `allow_output_write`, `allow_input_write` |
+| Audio Switcher | `audio-switcher` | `[compat.windows.core_audio] default_output`; needs `[audio] enabled`, `allow_default_output_write`; includes `device-control` |
+| System plugin | `media-keys` | `[compat.windows.media_keys] enabled`; needs `[audio] enabled`, `allow_output_write` |
 
-Switching a feature on also sets the audio permissions it needs. Switching it
-off clears only its own switch; permissions stay until edited by hand. Comments,
-device lists and all other keys are preserved, the result must pass the normal
-configuration validation, and the previous file is kept in
+The three app features are on by default. `tools/setup.py --features LIST`
+switches the named plugin features on and the other plugin features off (`none`
+switches them all off); it does not change the app features.
+
+```bash
+tools/features.py --json                       # features and every key
+tools/features.py --set media-keys=on deep-links=off
+tools/features.py --set-key audio.allow_input_write=false
+```
+
+Switching a feature on also sets the audio permissions it needs; switching it
+off clears only its own settings, permissions stay. A single key (the advanced
+view, `--set-key`) follows DeckBridge's own rules: switching a key on also
+switches on what it needs, and switching it off also switches off the keys that
+need it, because DeckBridge refuses such a configuration. A feature whose own
+setting is on but one of whose permissions is off is shown as partly on.
+
+Comments, device lists and all other keys are preserved, the result must pass
+the normal configuration validation, and the previous file is kept in
 `~/.local/state/deckbridge/backups`. A configuration layout that cannot be edited
-safely, such as dotted keys, is refused unchanged.
+safely, such as dotted keys, is refused unchanged. Run `tools/setup.py` (the
+launcher does) to apply a change; Stream Deck uses it after its next start.
+
+## Building the AppImage
+
+```bash
+make appimage
+```
+
+`tools/build_appimage.py` needs `git`, `make`, `objdump`, `mksquashfs`
+(`squashfs-tools`), the license texts in `/usr/share/licenses/spdx` (Arch:
+`licenses`) and the native toolchain from `tools/prepare_native.py`. It downloads
+Qt for Python 6.12.1 from PyPI and the AppImage runtime 20251108, each pinned by
+URL, size and SHA256, into `.local/appimage-cache`. Only files tracked by git or
+new and not ignored are packaged. The build starts the packaged launcher
+offscreen before writing `dist/SDeckLinux-<version>-x86_64.AppImage` and its
+`.sha256`.
 
 ## Standard installation
 

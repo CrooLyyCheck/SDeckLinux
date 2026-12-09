@@ -133,7 +133,38 @@ The installer creates a marked x64 prefix,
 `$HOME/.local/share/streamdeck-wine/prefix`, configured as Windows 11. An
 existing directory or prefix without the ownership marker stops the operation.
 Existing prefixes are never adopted or emptied. Rerunning the installer does not
-reinstall an application that is already managed and present.
+reinstall an application that is already managed and present in the requested
+version.
+
+### Versions, upgrades and snapshots
+
+Without `--version` the installer uses the default verified version from
+`installer/versions.json` (7.6.1.23033). A verified version must match the
+pinned SHA256 of its MSI and of its firewall-workaround copy. Other versions are
+accepted only with `--beta`, and only when Elgato's update feed offers them at
+`https://edge.elgato.com/egc/windows/sd/Stream_Deck_<version>.msi`; their MSI is
+validated structurally (`validate-msi.py MSI VERSION`: product, manufacturer,
+the Stream Deck upgrade code, version, x64 template and the `StreamDeck.exe`
+file row) and `prepare-firewall-workaround.py` applies the same single-byte
+checks without a pinned digest. Commands:
+
+- `versions` prints the verified and feed versions as JSON.
+- `download|license|install --version V [--beta]` select a version.
+- `install --upgrade` replaces an installed version. Stream Deck must be
+  stopped. The prefix is copied to `snapshots/<time>-<old version>` first
+  (reflink when the file system supports it, otherwise a full copy after a free
+  space check) and restored automatically when the MSI fails. Downgrades are
+  refused.
+- `snapshots` lists them; `restore-snapshot NAME --yes` swaps one back in and
+  keeps the replaced prefix as `replaced-<time>`. Snapshots and replaced
+  prefixes stay until you delete them by hand.
+- `update-check status|disable|enable` controls the application's own
+  background update check (the `background_check_for_update_disabled`
+  setting). `install` disables it unless `--keep-update-check` is given; each
+  change keeps a verified copy of `user.reg` in the state backups. The in-app
+  updater must not be used under Wine: the MSI major upgrade removes the old
+  version first, its firewall step fails, and Wine's rollback does not restore
+  the old version.
 
 ### Two required workarounds
 
@@ -243,6 +274,8 @@ A template is prepared at
 ```bash
 installer/streamdeck-wine.sh autostart-enable --approved
 ```
+
+`autostart-disable` removes that entry again, only if it is unchanged.
 
 ## Uninstallation
 

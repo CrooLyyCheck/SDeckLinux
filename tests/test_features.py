@@ -34,9 +34,13 @@ enabled = false
 """
 
 
+APP = {"deep-links", "webview-compatible", "font-fallback"}
+
+
 class FeatureTextTests(unittest.TestCase):
-    def test_default_configuration_has_no_features(self):
-        self.assertEqual(features.enabled(DEFAULT), set())
+    def test_default_configuration_has_only_app_features(self):
+        self.assertEqual(features.enabled(DEFAULT), APP)
+        self.assertEqual(set(features.describe(DEFAULT)["keys"]), set(features.KEYS))
 
     def test_media_keys_add_their_switch_and_output_permission(self):
         data = tomllib.loads(features.apply(DEFAULT, {"media-keys"}))
@@ -46,7 +50,7 @@ class FeatureTextTests(unittest.TestCase):
 
     def test_audio_switcher_implies_device_control(self):
         text = features.apply(DEFAULT, {"audio-switcher"})
-        self.assertEqual(features.enabled(text), {"audio-switcher", "device-control"})
+        self.assertEqual(features.enabled(text) - APP, {"audio-switcher", "device-control"})
         audio = tomllib.loads(text)["audio"]
         self.assertTrue(audio["allow_default_output_write"])
         self.assertTrue(audio["allow_input_write"])
@@ -68,7 +72,7 @@ class FeatureTextTests(unittest.TestCase):
         everything = features.apply(DEFAULT, set(features.FEATURES))
         text = features.apply(everything, {"media-keys"})
         data = tomllib.loads(text)
-        self.assertEqual(features.enabled(text), {"media-keys"})
+        self.assertEqual(features.enabled(text) - APP, {"media-keys"})
         self.assertIs(data["compat"]["volume_controller"]["enabled"], False)
         self.assertIs(data["compat"]["windows"]["core_audio"]["default_output"], False)
         self.assertIs(data["audio"]["allow_system_write"], True)
@@ -94,6 +98,46 @@ class FeatureTextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             features.apply(dotted, {"media-keys"})
 
+    def test_checklist_selection_keeps_app_features(self):
+        text = features.apply_states(DEFAULT, {"deep-links": False})
+        text = features.apply(text, {"media-keys"})
+        self.assertEqual(
+            features.enabled(text), {"media-keys", "webview-compatible", "font-fallback"}
+        )
+
+    def test_sandboxed_webview_mode(self):
+        text = features.apply_states(DEFAULT, {"webview-compatible": False})
+        webview = tomllib.loads(text)["compat"]["sdeck"]["webview"]
+        self.assertEqual(webview, {"renderer_sandbox": True, "software_rendering": False})
+        self.assertNotIn("webview-compatible", features.enabled(text))
+
+    def test_switching_a_key_off_switches_off_its_dependents(self):
+        everything = features.apply(DEFAULT, set(features.FEATURES))
+        text = features.set_keys(everything, {"audio.enabled": False})
+        keys = features.describe(text)["keys"]
+        self.assertEqual(
+            [key for key, value in keys.items() if value and features.KEYS[key].depends],
+            [],
+        )
+        self.assertFalse(keys["compat.volume_controller.enabled"])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.toml"
+            path.write_text(text)
+            path.chmod(0o600)
+            load(path)
+
+    def test_switching_a_key_on_switches_on_its_dependencies(self):
+        text = features.set_keys(DEFAULT, {"compat.windows.core_audio.default_output": True})
+        keys = features.describe(text)["keys"]
+        self.assertTrue(keys["compat.windows.core_audio.enabled"] and keys["audio.enabled"])
+        self.assertFalse(keys["audio.allow_default_output_write"])
+
+    def test_conflicting_key_changes_are_refused(self):
+        with self.assertRaises(ValueError):
+            features.set_keys(DEFAULT, {"audio.enabled": False, "audio.allow_write": True})
+        with self.assertRaises(ValueError):
+            features.set_keys(DEFAULT, {"audio.unknown": True})
+
     def test_parse_names(self):
         self.assertEqual(features.parse("none"), set())
         self.assertEqual(
@@ -116,7 +160,7 @@ class ConfigureTests(unittest.TestCase):
 
     def test_change_keeps_private_backup_of_previous_file(self):
         self.assertTrue(features.configure(self.config, {"media-keys"}, self.backups))
-        self.assertEqual(features.enabled(self.config.read_text()), {"media-keys"})
+        self.assertEqual(features.enabled(self.config.read_text()) - APP, {"media-keys"})
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         (backup,) = self.backups.iterdir()
         self.assertEqual(backup.read_text(), DEFAULT)
@@ -145,14 +189,32 @@ class ConfigureTests(unittest.TestCase):
         self.config.write_text(features.apply(DEFAULT, {"media-keys"}))
         with (
             patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.root / "home-config")}),
-            patch("sys.argv", ["features.py", "--show"]),
             patch("builtins.print") as output,
         ):
             target = self.root / "home-config/deckbridge/config.toml"
             target.parent.mkdir(parents=True)
             target.write_text(self.config.read_text())
-            self.assertEqual(features.main(), 0)
-        output.assert_called_once_with("media-keys")
+            self.assertEqual(features.main(["--show"]), 0)
+        printed = [call.args[0] for call in output.call_args_list]
+        self.assertEqual(printed, sorted(APP | {"media-keys"}))
+
+    def test_command_line_switches_features_and_keys_with_backup(self):
+        environment = {
+            "XDG_CONFIG_HOME": str(self.root / "c"),
+            "XDG_STATE_HOME": str(self.root / "s"),
+        }
+        target = self.root / "c/deckbridge/config.toml"
+        target.parent.mkdir(parents=True)
+        target.write_text(DEFAULT)
+        target.chmod(0o600)
+        with patch.dict(os.environ, environment), patch("builtins.print"):
+            arguments = ["--set", "media-keys=on", "--set-key", "features.deep_links=false"]
+            self.assertEqual(features.main(arguments), 0)
+            self.assertEqual(features.main(["--set", "everything=on"]), 1)
+        state = features.describe(target.read_text())
+        self.assertTrue(state["features"]["media-keys"])
+        self.assertFalse(state["keys"]["features.deep_links"])
+        self.assertEqual(len(list((self.root / "s/deckbridge/backups").iterdir())), 1)
 
 
 class SetupFeatureTests(unittest.TestCase):
@@ -194,7 +256,7 @@ class SetupFeatureTests(unittest.TestCase):
             self.assertTrue(str(commands[1][1]).endswith("tools/install.py"))
             self.assertEqual(commands[3], ["/usr/bin/make", "native-media-keys"])
             self.assertEqual(commands[-1], commands[1])
-            self.assertEqual(features.enabled(config.read_text()), {"media-keys"})
+            self.assertEqual(features.enabled(config.read_text()) - APP, {"media-keys"})
             self.assertEqual(len(list((home / "state/deckbridge/backups").iterdir())), 1)
 
 

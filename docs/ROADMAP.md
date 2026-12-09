@@ -54,3 +54,9 @@ remains unimplemented; stage 6 deliberately avoids it.
 On 2026-12-09 a dialog-driven [installation wizard](USAGE.md#installation-wizard)
 joined both installers for users without terminal experience. A real fresh
 installation through it is the next acceptance step.
+
+The same day added the [launcher](USAGE.md#launcher), shipped as an AppImage: it
+installs and updates Stream Deck (verified versions, newer feed versions as beta,
+prefix snapshots), switches the translation layer per plugin with an advanced
+per-setting view, and replaces Elgato's in-app updater, which fails under Wine.
+Its use on the desktop for a real installation is the next acceptance step.

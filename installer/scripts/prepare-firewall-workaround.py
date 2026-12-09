@@ -2,7 +2,12 @@
 """Prepare an explicitly labelled working MSI copy; never alter the official MSI.
 
 The sole database change is WiX IgnoreFailure=1 for its Windows Firewall action.
-This does not modify Fedora's firewall, security policy, or the application payload.
+This does not modify the Linux firewall, security policy, or the application payload.
+
+Usage: prepare-firewall-workaround.py SOURCE DESTINATION [EXPECTED_SHA256]
+With EXPECTED_SHA256 (a verified version) only those exact MSI bytes are accepted.
+Without it (an explicitly approved beta version) the same structural checks apply:
+one known firewall row, one changed metadata byte, all other tables and streams equal.
 """
 
 import hashlib
@@ -33,11 +38,10 @@ def info(path, command, *args):
     return subprocess.check_output(["msiinfo", command, str(path), *args], cwd=export_directory)
 
 
+expected_hash = sys.argv[3] if len(sys.argv) > 3 else ""
 original_hash = sha(source)
-if original_hash != "a42157fa5a44f1bc0426e7aa0fa25856206bfc811f5162d3f283704172b7b3cf":
-    raise SystemExit(
-        "Only the audited 7.6.1.23033 MSI bytes are supported by this optional workaround"
-    )
+if expected_hash and original_hash != expected_hash:
+    raise SystemExit("The MSI bytes differ from the verified version; refusing the workaround")
 firewall = info(source, "export", "Wix5FirewallException").decode().splitlines()
 if len(firewall) != 4:
     raise SystemExit("Unexpected firewall table; refusing generic installer edits")
@@ -50,7 +54,7 @@ destination.parent.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="firewall-msi-", dir=destination.parent) as temp:
     export_directory = pathlib.Path(temp) / "exports"
     export_directory.mkdir()
-    working = pathlib.Path(temp) / "Stream_Deck_7.6.1.23033.wine-ignore-firewall-failure.msi"
+    working = pathlib.Path(temp) / destination.name
     # A one-row, 56-byte table stream, stored in a single OLE mini-sector.
     # libmsi cannot resave this MSI's localized substorages. Replace only the
     # biased UINT32 Attributes value in the existing storage, retaining every
@@ -102,6 +106,7 @@ result = {
     "all_other_tables_identical": True,
     "embedded_stream_sha256": payload_hashes,
     "working_copy_signature_valid": False,
+    "original_verified_by_pinned_digest": bool(expected_hash),
 }
 pathlib.Path(str(destination) + ".audit.json").write_text(json.dumps(result, indent=2))
 print(json.dumps({k: v for k, v in result.items() if k != "embedded_stream_sha256"}, indent=2))

@@ -1,5 +1,83 @@
 # Status — 2026-12-09, Europe/Warsaw
 
+## Launcher, versions and the 8.0 update incident
+
+### The 8.0 update incident
+
+The user accepted the in-app update from 7.6.1.23033 to 8.0.0.24582. The setup
+ended with "Setup Wizard ended prematurely" and Stream Deck was gone from the
+prefix. The 8.0 MSI is a major upgrade: it removes the installed version first,
+then its WiX firewall custom action fails under Wine (`0x80004001` → 1603), and
+Wine's rollback does not bring the old product back. The downloaded 8.0 MSI and
+the affected prefix files were backed up privately; 7.6.1 was reinstalled with
+the bundled installer and the firewall workaround, and `deckbridge diagnose`
+again reported the application, Core Audio registration, the MK.2 HID node and
+the media keys as ready. The user has not yet confirmed the app on the device.
+
+Installer defects found while restoring it, now fixed:
+
+- The registry check after the MSI looked up a literal `$code` key: inside
+  double quotes `\$code` kept the dollar sign. It now uses `\\$code`.
+- Wine and Elgato services started by the MSI inherited the install lock
+  (fd 9) and kept it, so every later run reported "Another install/uninstall
+  operation is running". All Wine calls now close fd 9.
+- A reinstall refused the menu entry that DeckBridge had taken over; such an
+  entry is now kept unchanged.
+- A fresh account without `~/.local/share` failed to create the installation
+  folder; the parents are now created.
+- The Wine version check resolved the package owner of `./wine` once `wine`
+  became a shell function; it now uses the executable on `PATH`.
+
+### Stream Deck versions and upgrades
+
+Observed, in a temporary `HOME` with the real MSIs and Wine 11.23 on CachyOS
+(never the working prefix):
+
+- `install` of the default 7.6.1.23033: pinned MSI digest, workaround digest,
+  registration `DisplayVersion 7.6.1.23033`.
+- `install --version 8.0.0.24582 --beta --upgrade --allow-firewall-workaround`:
+  the feed offered 8.0 as `Manual` with the official address; the structural
+  MSI validation, a reflink snapshot and the workaround copy passed, and the
+  registry and `StreamDeck.exe` then reported 8.0.0.24582. The 8.0 MSI has the
+  same firewall table and upgrade code as 7.6.1.
+- `snapshots` and `restore-snapshot NAME --yes` returned the prefix to 7.6.1
+  (registry, `installed.json` and `StreamDeck.exe`), keeping the replaced one;
+  a following `install` of 7.6.1 did not run the MSI again.
+- Without `--beta`, 8.0 is refused before anything is downloaded (test).
+
+Not observed: Stream Deck 8.0 starting, the device, plugins or DeckBridge with
+8.0, and the automatic restore after a failed upgrade MSI (only its code path).
+
+### Elgato's own update check
+
+`StreamDeck.exe` keeps its settings in `HKCU\Software\Elgato Systems
+GmbH\StreamDeck`. The string `background_check_for_update_disabled` sits among
+that group's keys (`NUMBER_OF_LAUNCH`, `hasBeenLaunchedBefore`,
+`msg_box_quit_dont_show_again`), whose booleans are stored as `"true"`.
+`update-check disable` wrote it in the temporary prefix and, with a verified
+copy of `user.reg`, in the working prefix; `status`/`enable` read and removed it.
+That the application honours it, and that no update prompt appears, has not
+been observed yet. No Elgato binary is changed.
+
+### Launcher and AppImage
+
+The launcher (Qt for Python) and `tools/build_appimage.py` are new. Observed:
+
+- `make appimage` built a 33 MB image. It contains no `*.token`, log, `.env`,
+  configuration or home path; Qt for Python is reduced to QtCore, QtGui,
+  QtWidgets and QtSvg with the libraries they and the xcb/Wayland plugins need.
+- The packaged launcher started offscreen during the build. The `.AppImage`
+  itself ran through FUSE for 25 seconds in an empty `HOME` without errors and
+  fetched only Elgato's version feed.
+- Offscreen renderings of Home (missing packages block installation) and
+  Versions (8.0 as beta) with the bundled Qt; Plugins with the working
+  configuration, including the advanced view and the cascade from
+  `audio.enabled`, without writing it.
+
+Not observed: the window on the real KDE session, an installation, upgrade,
+restore or plugin change started from the launcher, `pkexec` from the launcher,
+the AppImage menu entry, Fedora, and other desktops.
+
 ## Installation wizard
 
 `install-wizard.sh` / `install-wizard.desktop` start a dialog-driven wizard

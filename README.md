@@ -10,24 +10,33 @@ with Wine providing the Windows execution environment.
 
 ## Installation
 
-Download this repository using **Code → Download ZIP**, extract it and open a
-terminal in the extracted folder. If the official Stream Deck is not installed
-yet, install it first with the bundled [Wine installer](installer/README.md)
-(Fedora and Arch/CachyOS). Then run:
+For Fedora and Arch-based systems such as CachyOS. KDE Plasma gets native
+dialogs; other desktops use `zenity` or questions in the terminal.
 
-```bash
-make install
-```
+1. Download `SDeckLinux-<version>.tar.gz` from the
+   [latest release](https://github.com/CrooLyyCheck/SDeckLinux/releases/latest)
+   and extract it.
+2. In the extracted folder, double-click **Install Stream Deck for Linux**
+   (`install-wizard.desktop`) and confirm if the file manager asks whether to
+   run it. In a terminal, `./install-wizard.sh` does the same.
 
-The normal installation includes the Wine startup fixes and menu integration.
-After installation, quit any running Stream Deck and reopen **Stream Deck (Wine)**
-from your application menu. No separate repair step or mode selection is needed.
+The wizard asks before every step. It installs missing system packages through
+your desktop's password window and downloads the official Stream Deck from
+Elgato. It shows Elgato's license agreement and installs the app only after you
+accept it. Then it installs DeckBridge with the optional features you choose.
+Running it again keeps an existing Stream Deck installation and lets you change
+the features. `./install-wizard.sh --dry-run` shows the steps without changing
+anything.
+
+After installation, open **Stream Deck (Wine)** from your application menu.
 
 The built-in Wine mode uses software rendering with the WebEngine renderer
 sandbox disabled. Explicit preferences can override these defaults; see the
 [startup mode details](docs/compat/sdeck/webview.md).
 
-See [requirements and setup details](docs/USAGE.md) for prerequisites and other options.
+Installation from a terminal, without the wizard (the bundled
+[Wine installer](installer/README.md), then `make install`), and all options are
+described in [requirements and setup details](docs/USAGE.md).
 
 ## Architecture
 

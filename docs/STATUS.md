@@ -1,5 +1,35 @@
 # Status — 2026-12-09, Europe/Warsaw
 
+## Installation wizard
+
+`install-wizard.sh` / `install-wizard.desktop` start a dialog-driven wizard
+([usage](USAGE.md#installation-wizard)) that joins the Wine installer and the
+DeckBridge installation for users without terminal experience. It adds no new
+installation logic. New pieces: `system-dependencies.sh --list/--yes`, the
+installer's `license` command and named feature switches for `tools/setup.py`.
+
+Observed evidence on CachyOS:
+
+- `extract-license.py` read the license agreement from the Stream Deck
+  `7.6.1.23033` MSI kept in the working prefix's Windows Installer cache. The
+  string table holds exactly one RTF document; the converted text has no RTF
+  syntax left. The text stays local; neither it nor the MSI is committed.
+- Dry runs with a stand-in `kdialog` walked both paths: the working
+  installation (kept; only DeckBridge and features) and an empty data/config
+  directory (packages, download and license, firewall question, installation,
+  features, autostart, start). The real read-only package check listed
+  `msitools` and `icoutils` as missing on this host.
+- `install-wizard.desktop` passes `desktop-file-validate`. Launched through
+  `gio launch` and `kioclient exec`, it started the script next to it from a
+  folder whose name contains a space.
+- Hardware-free tests cover the dialog order, declined and failed steps,
+  feature preselection and editing, `kdialog`/`zenity` arguments, terminal
+  answers, RTF conversion and the dependency modes.
+
+Not yet observed: a real fresh installation through the wizard, real `pkexec`
+package installation with `--noconfirm`/`-y`, real `kdialog` and `zenity`
+windows, and Fedora.
+
 ## CachyOS migration
 
 The working installation moved from Fedora 44 to CachyOS with the existing

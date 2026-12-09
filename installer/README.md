@@ -78,11 +78,29 @@ It checks for missing commands and installs only the missing packages:
   no `-y`, to avoid a partial upgrade. If a download fails, run a full system
   upgrade first. Packages: `wine`, `curl`, `python`, `usbutils`, `acl`,
   `msitools`, `icoutils`, `ripgrep`, `binutils`, `util-linux`, `fontconfig`,
-  `ttf-liberation`. The AUR is not used.
+  `ttf-liberation`, `7zip`, `make`, `pipewire`, `libpulse`. The AUR is not used.
 
 Administrator rights cover only the package manager or the separately approved
 udev rule. `msitools` and `icoutils` are needed only for a fresh installation
-(MSI validation and icon extraction).
+(MSI validation and icon extraction). `7zip` reads the MSI for the license text
+and the firewall workaround; `make`, `pw-dump` and `pactl` are used by DeckBridge.
+
+`system-dependencies.sh --list` prints the missing packages and changes nothing.
+The installation wizard shows that list and, after the user approves it, runs
+`--yes`: it always elevates through `pkexec` and passes `--noconfirm` (pacman) or
+`-y` (DNF), so the package manager does not ask a second time in the terminal.
+
+The MSI installs silently, so its license page is never shown. Read it first:
+
+```bash
+installer/streamdeck-wine.sh license ~/streamdeck-license.txt
+```
+
+This downloads and verifies the MSI like `download`, then writes the license
+agreement embedded in it as plain text. 7-Zip reads the MSI string table; the
+MSI stays unchanged. Exit code 3 means that the MSI was verified but its text
+could not be read. The installation wizard shows this text and installs only
+after the user accepts it.
 
 After approving the dependency installation:
 

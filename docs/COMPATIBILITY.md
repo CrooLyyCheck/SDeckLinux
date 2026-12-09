@@ -81,6 +81,7 @@ Stream Deck Icon Library is an asset bundle and is not counted as plugin support
 | 🟢 | Fedora 44, Wine 11.20 Staging x64 | Original installation; #59891 static audit passed using symbols; MK.2 works. |
 | 🟡 | Arch/CachyOS installer paths | Package selection, `pkexec pacman -S --needed`, `repo-check` and diagnostics verified with fake tools and read-only on CachyOS. A fresh installation on CachyOS has not been run; the working prefix was migrated from Fedora. |
 | 🟢 | CachyOS `wine 11.23-1.1` (`cachyos-extra-znver4`, non-staging) | #59891 static audit passed on stripped modules (export table, `__func__` name, `.pdata`); pacman `mtree` digests match; MK.2 works. |
+| 🟡 | Installation wizard | Dialog order, consents, license extraction and commands verified with scripted dialogs, a stand-in `kdialog` and dry runs on CachyOS. The license text was read from the 7.6.1 MSI cached in the working prefix. The `.desktop` launcher starts the wizard next to it through KDE and GLib. A real fresh installation through the wizard, `zenity` and Fedora have not been run. |
 | ⚪ | Other distributions and Wine builds | Not handled by the installer; dependency installation fails explicitly. |
 
 Details: [installer](../installer/README.md).

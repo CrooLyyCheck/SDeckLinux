@@ -1,5 +1,51 @@
 # Usage
 
+## Installation wizard
+
+`install-wizard.sh`, or the `install-wizard.desktop` launcher next to it, runs
+`tools/wizard.py` in a terminal window and asks each question in a dialog:
+`kdialog` on KDE, `zenity` elsewhere, terminal questions as a fallback
+(`--ui kdialog|zenity|terminal` selects one). The wizard only orchestrates the
+supported commands described below, in this order:
+
+1. `installer/scripts/system-dependencies.sh --list`; after the user approves
+   the listed packages, `--yes` installs them through `pkexec`.
+2. `installer/streamdeck-wine.sh license FILE` downloads and verifies the
+   official MSI and extracts its license agreement. The silent MSI installation
+   never shows it, so the wizard does, and continues only after the user accepts
+   it. If the text cannot be read, the wizard links Elgato's published terms.
+3. `installer/streamdeck-wine.sh install`, with `--allow-firewall-workaround`
+   only after a separate question explaining it.
+4. `tools/setup.py --features LIST` with the features chosen in a checklist.
+5. Optional login autostart (`autostart-enable --approved`) and the first start.
+
+An existing installation made by the installer is kept: the wizard then only
+installs or updates DeckBridge and its features. A failed or declined step stops
+the wizard without running the later ones. `--dry-run` prints each command
+instead of running it; read-only checks still run.
+
+### Feature switches
+
+`tools/setup.py --features` switches the named features on and all other ones
+off; `none` switches all off. `tools/features.py --show` lists the enabled ones.
+
+- `media-keys`: `[compat.windows.media_keys] enabled`; needs `[audio] enabled`
+  and `allow_output_write` for the volume keys.
+- `volume-controller`: `[compat.volume_controller] enabled`; needs
+  `[audio] enabled`, `allow_write` and `allow_system_write`.
+- `device-control`: `[compat.windows.core_audio] enabled`; needs
+  `[audio] enabled`, `allow_output_write` and `allow_input_write`.
+- `audio-switcher`: `[compat.windows.core_audio] default_output`; needs
+  `[audio] enabled` and `allow_default_output_write`, and includes
+  `device-control`.
+
+Switching a feature on also sets the audio permissions it needs. Switching it
+off clears only its own switch; permissions stay until edited by hand. Comments,
+device lists and all other keys are preserved, the result must pass the normal
+configuration validation, and the previous file is kept in
+`~/.local/state/deckbridge/backups`. A configuration layout that cannot be edited
+safely, such as dotted keys, is refused unchanged.
+
 ## Standard installation
 
 Run `make install` from this repository for an installation made by the bundled
@@ -44,7 +90,8 @@ Runtime uses Python >= 3.11. The optional Volume Controller adapter uses pinned
 `pw-dump`, `pactl` and PipeWire-Pulse. Native icons use existing system-Python
 GI/GTK3/GdkPixbuf packages, with text fallback. Desktop integration uses existing
 user tools including systemd, XDG tools and the KDE portal interface tested here.
-No system packages are installed automatically.
+`make install` installs no system packages; the wizard installs the missing ones
+only after consent.
 
 ```bash
 git clone https://github.com/CrooLyyCheck/SDeckLinux.git

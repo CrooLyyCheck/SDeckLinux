@@ -50,3 +50,7 @@ added stage 6: the System plugin's Multimedia keys reach native players and the
 default output through the [media-key bridge](compat/windows/media-keys.md)
 ([ADR 0006](adr/0006-media-key-bridge.md)). Stage 3 (generic Wayland input)
 remains unimplemented; stage 6 deliberately avoids it.
+
+On 2026-12-09 a dialog-driven [installation wizard](USAGE.md#installation-wizard)
+joined both installers for users without terminal experience. A real fresh
+installation through it is the next acceptance step.
